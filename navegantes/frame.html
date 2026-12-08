@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1689c4">
+<title>Meu registro — Festa de Nossa Senhora dos Navegantes</title>
+<style>
+:root{
+  --blue:#087bb8; --deep:#07518f; --gold:#ffd36a; --pale:#eaf8ff;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#eaf6fc;color:#164c70}
+header{padding:20px 16px 12px;text-align:center;background:linear-gradient(135deg,#087bb8,#55b5e4);color:white}
+header h1{font-size:clamp(20px,5vw,28px);line-height:1.12;margin:0 0 7px}
+header p{margin:0;font-size:14px;opacity:.95}
+main{max-width:860px;margin:auto;padding:14px}
+.stage{position:relative;width:100%;aspect-ratio:9/16;background:#0b4770;border-radius:18px;overflow:hidden;box-shadow:0 8px 24px #174b6b30}
+video,.preview{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+video{transform:scaleX(-1)}
+.frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.preview{display:none;object-fit:contain;background:#092e49}
+.stage.result .frame{display:none}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+button{border:0;border-radius:13px;padding:14px 12px;font-size:15px;font-weight:700;cursor:pointer;background:#087bb8;color:white;box-shadow:0 3px 8px #174b6b20}
+button.secondary{background:white;color:#075b91;border:1px solid #a8d7ef}
+button.gold{background:#f2bd4d;color:#533900}
+button:disabled{opacity:.45;cursor:not-allowed}
+.note{text-align:center;font-size:13px;line-height:1.45;color:#52758b;margin:8px 8px 20px}
+.status{text-align:center;min-height:22px;font-size:13px;color:#286486}
+.hidden{display:none!important}
+.filepick{display:none}
+footer{text-align:center;padding:8px 16px 24px;color:#66869a;font-size:12px}
+@media(min-width:560px){main{padding-top:20px}.stage{max-height:72vh}}
+@media(orientation:landscape){.stage{aspect-ratio:16/9;max-height:72vh}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Bem-Aventurada Virgem Maria dos Navegantes</h1>
+  <p>Festejos de 24 de janeiro a 2 de fevereiro de 2027</p>
+</header>
+<main>
+  <div class="stage" id="stage">
+    <video id="camera" autoplay playsinline muted></video>
+    <img id="preview" class="preview" alt="Prévia da fotografia com a moldura">
+    <img id="frame" class="frame" src="frame.png" alt="Moldura dos festejos de Nossa Senhora dos Navegantes">
+  </div>
+
+  <div class="controls" id="cameraControls">
+    <button id="start">Abrir câmera</button>
+    <button class="secondary" id="switch" disabled>Trocar câmera</button>
+    <button class="gold" id="capture" disabled style="grid-column:1/-1">● Tirar fotografia</button>
+  </div>
+  <div class="controls hidden" id="resultControls">
+    <button class="secondary" id="retake">Tirar outra</button>
+    <button class="gold" id="download">Baixar fotografia</button>
+    <button id="share" style="grid-column:1/-1">Compartilhar</button>
+  </div>
+  <div class="status" id="status" role="status">Toque em “Abrir câmera” para começar.</div>
+  <p class="note">A fotografia é processada no próprio aparelho. Não é enviada nem armazenada em nenhum servidor. Para salvar, permita o acesso à câmera quando o navegador solicitar.</p>
+  <input class="filepick" id="fallbackFile" type="file" accept="image/*" capture="user">
+</main>
+<footer>Festejos de Nossa Senhora dos Navegantes · 2027</footer>
+<script>
+(() => {
+  const video=document.getElementById('camera');
+  const stage=document.getElementById('stage');
+  const preview=document.getElementById('preview');
+  const frame=document.getElementById('frame');
+  const status=document.getElementById('status');
+  const startBtn=document.getElementById('start');
+  const switchBtn=document.getElementById('switch');
+  const captureBtn=document.getElementById('capture');
+  const cameraControls=document.getElementById('cameraControls');
+  const resultControls=document.getElementById('resultControls');
+  const fileInput=document.getElementById('fallbackFile');
+  let stream=null, facing='user', finalBlob=null, finalUrl=null;
+
+  function message(t){status.textContent=t}
+  function isLandscape(){return window.matchMedia('(orientation: landscape)').matches}
+  function updateFrame(){
+    const orientation=isLandscape()?'landscape':'portrait';
+    if(frame.dataset.orientation===orientation)return;
+    frame.dataset.orientation=orientation;
+    const source=orientation==='landscape'?'frame-horizontal.png':'frame.png';
+    if(frame.getAttribute('src')!==source)frame.src=source;
+  }
+  updateFrame();
+  window.addEventListener('resize',updateFrame);
+  window.addEventListener('orientationchange',updateFrame);
+  function stopCamera(){
+    if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+  }
+  async function openCamera(){
+    stopCamera();
+    if(!navigator.mediaDevices?.getUserMedia){
+      message('Este navegador não liberou a câmera. Você pode escolher uma foto da galeria.');
+      fileInput.click(); return;
+    }
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({
+        audio:false,
+        video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:2560}}
+      });
+      video.srcObject=stream;
+      video.style.display='block'; preview.style.display='none';
+      stage.classList.remove('result');
+      await video.play();
+      captureBtn.disabled=false; switchBtn.disabled=false;
+      cameraControls.classList.remove('hidden'); resultControls.classList.add('hidden');
+      message('Câmera pronta! Enquadre sua foto e toque em “Tirar fotografia”.');
+    }catch(e){
+      stopCamera();
+      message('Não foi possível abrir a câmera. Verifique a permissão ou escolha uma foto da galeria.');
+      fileInput.click();
+    }
+  }
+  async function compose(source, mirrored){
+    updateFrame();
+    const landscape=isLandscape(), W=landscape?1920:1080, H=landscape?1080:1920;
+    const canvas=document.createElement('canvas'); canvas.width=W; canvas.height=H;
+    const ctx=canvas.getContext('2d');
+    const sw=source.videoWidth||source.naturalWidth;
+    const sh=source.videoHeight||source.naturalHeight;
+    const scale=Math.max(W/sw,H/sh), dw=sw*scale, dh=sh*scale;
+    ctx.save();
+    if(mirrored){ctx.translate(W,0);ctx.scale(-1,1)}
+    ctx.drawImage(source,(W-dw)/2,(H-dh)/2,dw,dh);
+    ctx.restore();
+    if(!frame.complete || !frame.naturalWidth){
+      await new Promise((resolve,reject)=>{frame.onload=resolve;frame.onerror=reject});
+    }
+    ctx.drawImage(frame,0,0,W,H);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png',0.95));
+    if(!blob)throw new Error('Não foi possível gerar a imagem.');
+    return blob;
+  }
+  async function capture(source, mirrored){
+    try{
+      message('Preparando sua fotografia…');
+      finalBlob=await compose(source,mirrored);
+      if(finalUrl)URL.revokeObjectURL(finalUrl);
+      finalUrl=URL.createObjectURL(finalBlob);
+      preview.src=finalUrl; preview.style.display='block'; video.style.display='none';
+      stage.classList.add('result');
+      cameraControls.classList.add('hidden'); resultControls.classList.remove('hidden');
+      stopCamera();
+      message('Pronto! Sua foto está com a moldura da festa.');
+    }catch(e){message('Não foi possível montar a imagem. Tente novamente.')}
+  }
+  startBtn.addEventListener('click',openCamera);
+  switchBtn.addEventListener('click',async()=>{facing=facing==='user'?'environment':'user';await openCamera()});
+  captureBtn.addEventListener('click',()=>capture(video,facing==='user'));
+  document.getElementById('retake').addEventListener('click',openCamera);
+  document.getElementById('download').addEventListener('click',()=>{
+    if(!finalBlob)return;
+    const a=document.createElement('a');a.href=finalUrl;a.download='festejos-nossa-senhora-dos-navegantes-2027.png';
+    document.body.appendChild(a);a.click();a.remove();
+    message('Download iniciado. Confira a pasta de downloads ou a galeria do aparelho.');
+  });
+  document.getElementById('share').addEventListener('click',async()=>{
+    if(!finalBlob)return;
+    const file=new File([finalBlob],'festejos-navegantes-2027.png',{type:'image/png'});
+    if(navigator.canShare?.({files:[file]})&&navigator.share){
+      try{await navigator.share({files:[file],title:'Festejos de Nossa Senhora dos Navegantes'});}
+      catch(e){if(e.name!=='AbortError')message('Não foi possível abrir o compartilhamento. Baixe a imagem.')}
+    }else{message('Seu navegador não oferece compartilhamento direto de imagem. Use “Baixar fotografia” e publique pelo Instagram.')}
+  });
+  fileInput.addEventListener('change',async()=>{
+    const file=fileInput.files?.[0]; if(!file)return;
+    const img=new Image(); const url=URL.createObjectURL(file);
+    img.onload=async()=>{await capture(img,false);URL.revokeObjectURL(url);fileInput.value=''};
+    img.onerror=()=>{message('Não foi possível abrir essa imagem.');URL.revokeObjectURL(url)};
+    img.src=url;
+  });
+  window.addEventListener('pagehide',stopCamera);
+})();
+</script>
+</body>
+</html>
