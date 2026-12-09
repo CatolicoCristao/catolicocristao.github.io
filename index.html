@@ -192,31 +192,35 @@
   function slugPart(s){return safeText(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}
   function relatedTagQuery(data){
     const text=safeText(data?.entry_title||data?.celebrations?.[0]?.title||'');
-    if(!/domingo/i.test(text)&&!/todos os santos|pentecostes|trindade|epifania|batismo do senhor|rei do universo|sagrada fam/i.test(text))return null;
     const year=(text.match(/\bano\s+([abc])\b/i)||[])[1]?.toLowerCase()||'';
     const label=text.split(/\s+hoje\b/i)[0].replace(/\s+/g,' ').trim().replace(/[,\s]+$/,'');
     const numbered=text.match(/(\d{1,2})\s*[º°ªo]?\s*domingo\s+(da|do|de)\s+([\p{L}]+(?:\s+[\p{L}]+)*)/iu);
+    const fixed=[
+      [/ramos/i,['domingo-de-ramos-e-da-paixao']],
+      [/p[aá]scoa na ressurrei/i,['domingo-da-pascoa']],
+      [/ascens[aã]o do senhor/i,['solenidade-da-ascensao-do-senhor']],
+      [/corpus christi/i,['solenidade-do-corpus-christi']],
+      [/pedro e paulo/i,['solenidade-de-sao-pedro-e-sao-paulo']],
+      [/assun[cç][aã]o/i,['assuncao-de-nossa-senhora']],
+      [/todos os santos/i,['todos-os-santos','solenidade-de-todos-os-santos']],
+      [/pentecostes/i,['pentecostes','solenidade-de-pentecostes']],
+      [/trindade/i,['solenidade-da-santissima-trindade']],
+      [/sagrada fam[ií]lia/i,['sagrada-familia','sagrada-familia-de-jesus-maria-e-jose']],
+      [/epifania/i,['epifania-do-senhor']],
+      [/batismo do senhor/i,['batismo-do-senhor']],
+      [/rei do universo/i,['nosso-senhor-jesus-cristo-rei-do-universo']]
+    ];
+    const hit=fixed.find(([re])=>re.test(text));
     let bases=[];
-    if(numbered){
+    if(hit){
+      bases=hit[1];
+    }else if(numbered){
       const season=slugPart(numbered[3]);
       if(!season)return null;
       const tail=`domingo-${numbered[2].toLowerCase()}-${season}`;
       bases=[`${numbered[1]}o-${tail}`,`${numbered[1]}-${tail}`,`${numbered[1]}a-${tail}`];
     }else{
-      const fixed=[
-        [/ramos/i,['domingo-de-ramos-e-da-paixao']],
-        [/p[aá]scoa na ressurrei/i,['domingo-da-pascoa']],
-        [/todos os santos/i,['todos-os-santos','solenidade-de-todos-os-santos']],
-        [/pentecostes/i,['pentecostes','solenidade-de-pentecostes']],
-        [/trindade/i,['solenidade-da-santissima-trindade']],
-        [/sagrada fam[ií]lia/i,['sagrada-familia','sagrada-familia-de-jesus-maria-e-jose']],
-        [/epifania/i,['epifania-do-senhor']],
-        [/batismo do senhor/i,['batismo-do-senhor']],
-        [/rei do universo/i,['nosso-senhor-jesus-cristo-rei-do-universo']]
-      ];
-      const hit=fixed.find(([re])=>re.test(text));
-      if(!hit)return null;
-      bases=hit[1];
+      return null;
     }
     const slugs=[...new Set(bases.flatMap(b=>year?[`${b}-ano-${year}`,b]:[b]))];
     return {slugs,year,label};
